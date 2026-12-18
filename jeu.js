@@ -26,9 +26,9 @@
 //            "avanceGagnant"    le gagnant avance de `cases` cases
 //   couleur: couleur de la lueur quand la carte gagne
 const CARTES = {
-  concierge: { nom: "Le Concierge", image: "images/carte-concierge.png", couleur: "#5A2160", bat: "lobbyboy",  effet: "reculePerdant",    cases: 3 },
-  jumelles:  { nom: "Les Jumelles", image: "images/carte-jumelles.png",  couleur: "#6E1A2C", bat: "concierge", effet: "perdantPasseTour" },
-  lobbyboy:  { nom: "Le Lobby Boy", image: "images/carte-lobbyboy.png",  couleur: "#A3271F", bat: "jumelles",  effet: "avanceGagnant",    cases: 3 }
+  concierge: { nom: HISTOIRE.nomsCartes.concierge, image: "images/carte-concierge.png", couleur: "#5A2160", bat: "lobbyboy",  effet: "reculePerdant",    cases: 3 },
+  jumelles:  { nom: HISTOIRE.nomsCartes.jumelles, image: "images/carte-jumelles.png",  couleur: "#6E1A2C", bat: "concierge", effet: "perdantPasseTour" },
+  lobbyboy:  { nom: HISTOIRE.nomsCartes.lobbyboy, image: "images/carte-lobbyboy.png",  couleur: "#A3271F", bat: "jumelles",  effet: "avanceGagnant",    cases: 3 }
 };
 
 const REGLAGES = {
@@ -284,13 +284,23 @@ function demanderChoix(trajets) {
     calque.innerHTML = "";
     for (const t of trajets) {
       const n = NOEUDS[t.fin];
-      const d = document.createElement("div");
+      const d = document.createElement("button");
+      d.type = "button";
+      // Un bouton reçoit le focus avec Tab et s’active avec Entrée ou Espace.
+      const grille = CASES.labyrinthe;
+      const label = t.fin === "arrivee" ? HISTOIRE.pieces.arrivee : texte(HISTOIRE.interface.choix, {
+        rangee: 1 + (n.y - grille.origine[1]) / grille.pas,
+        colonne: 1 + (n.x - grille.origine[0]) / grille.pas
+      });
+      d.setAttribute("aria-label", label);
       d.className = "case-choix" + (t.fin === "arrivee" ? " arrivee" : "");
       d.style.left = n.x + "px";
       d.style.top = n.y + "px";
-      d.title = HISTOIRE.pieces[n.piece];
-      // Au survol : petits points dorés qui montrent le chemin
-      d.addEventListener("mouseenter", () => {
+      d.title = label;
+      // Le survol et le clavier montrent le même chemin.
+      const effacer = () => calque.querySelectorAll(".trace").forEach((p) => p.remove());
+      function montrerChemin() {
+        effacer();
         t.chemin.slice(0, -1).forEach((id) => {
           const p = document.createElement("div");
           p.className = "trace";
@@ -298,8 +308,11 @@ function demanderChoix(trajets) {
           p.style.top = NOEUDS[id].y + "px";
           calque.appendChild(p);
         });
-      });
-      d.addEventListener("mouseleave", () => calque.querySelectorAll(".trace").forEach((p) => p.remove()));
+      }
+      d.addEventListener("mouseenter", montrerChemin);
+      d.addEventListener("focus", montrerChemin);
+      d.addEventListener("mouseleave", effacer);
+      d.addEventListener("blur", effacer);
       d.addEventListener("click", () => { calque.innerHTML = ""; partie.pointsChoix = []; choisi(t); });
       calque.appendChild(d);
     }
@@ -379,7 +392,13 @@ async function deplacer(i, trajet) {
   }
   if (NOEUDS[j.case].piece !== pieceAvant) ambiance(NOEUDS[j.case].piece, i);
 
-  // Règle 4 : la case Ascenseur fait descendre directement au Lobby
+  await descendreSiAscenseur(i);
+  majFiches();
+}
+
+// Même règle pour un lancer, une avance et un recul. Traverser la case ne suffit pas.
+async function descendreSiAscenseur(i) {
+  const j = partie.joueurs[i];
   if (j.case === ID_ASCENSEUR) {
     const msg = texte(HISTOIRE.messages.ascenseur, { nom: j.nom });
     consigne(msg); journal(msg, i);
@@ -389,7 +408,6 @@ async function deplacer(i, trajet) {
     await attendre(500);
     ambiance(NOEUDS[j.case].piece, i);
   }
-  majFiches();
 }
 
 // Fait reculer un pion de `n` cases sur le chemin qu'il a parcouru
@@ -406,6 +424,7 @@ async function reculer(i, n) {
   // Après un recul, le pion regarde de nouveau vers l'avant
   j.precedent = j.trace.length > 1 ? j.trace[j.trace.length - 2] : null;
   if (NOEUDS[j.case].piece !== pieceAvant) ambiance(NOEUDS[j.case].piece, i);
+  await descendreSiAscenseur(i);
   majFiches();
 }
 
@@ -455,7 +474,9 @@ async function duel(attaquant) {
     carte.style.removeProperty("--couleur-carte");
     fig.querySelector(".duel-bandeau").style.removeProperty("--couleur-carte");
   });
+  $("ecran-jeu").inert = true;
   $("fenetre-duel").hidden = false;
+  $("fenetre-duel").querySelector(".boite").scrollTop = 0;
   journal(texte(HISTOIRE.duel.sousTitre, { nom1: noms[attaquant], nom2: noms[1 - attaquant], piece }), null, "duel-journal");
 
   // Les deux cartes se retournent EN MÊME TEMPS
@@ -483,8 +504,17 @@ async function duel(attaquant) {
     figG.querySelector(".duel-bandeau").textContent = texte(HISTOIRE.duel.bandeau, v);
     figP.querySelector(".carte").classList.add("perdante");
     $("duel-resultat").textContent = HISTOIRE.duel.victoire[tirage[gagnant]];
-    $("duel-capacite").textContent = texte(HISTOIRE.duel.capacite[tirage[gagnant]], v);
-    journal(texte(HISTOIRE.duel.capacite[tirage[gagnant]], v), gagnant, "duel-journal");
+    // Les limites du plateau peuvent empêcher l’effet annoncé sur la carte.
+    let message = HISTOIRE.duel.capacite[tirage[gagnant]];
+    if (carte.effet === "reculePerdant" && partie.joueurs[perdant].trace.length <= carte.cases) {
+      message = HISTOIRE.duel.retourDepart;
+    }
+    const j = partie.joueurs[gagnant];
+    if (carte.effet === "avanceGagnant" && !trajetsPossibles(j.case, j.precedent, carte.cases).length) {
+      message = HISTOIRE.duel.sortieBloquee;
+    }
+    $("duel-capacite").textContent = texte(message, v);
+    journal(texte(message, v), gagnant, "duel-journal");
   }
 
   // Le bouton « Continuer » ferme la fenêtre et applique la capacité
@@ -493,6 +523,7 @@ async function duel(attaquant) {
   $("duel-bouton").focus();
   await new Promise((ok) => ($("duel-bouton").onclick = ok));
   $("fenetre-duel").hidden = true;
+  $("ecran-jeu").inert = false;
 
   if (gagnant !== null) {
     const fini = await appliquerCapacite(tirage[gagnant], gagnant, 1 - gagnant);
@@ -519,9 +550,7 @@ async function appliquerCapacite(cle, gagnant, perdant) {
   if (carte.effet === "avanceGagnant") {
     const j = partie.joueurs[gagnant];
     const trajets = trajetsPossibles(j.case, j.precedent, carte.cases);
-    if (trajets.length === 0) {
-      journal(texte(HISTOIRE.messages.resteSurPlace, { nom: j.nom }), gagnant);
-    } else {
+    if (trajets.length > 0) {
       let trajet = trajets[0];
       if (trajets.length > 1) {
         partie.phase = "choix";
@@ -549,7 +578,11 @@ function montrerEcran(id) {
 function preparerAccueil() {
   const A = HISTOIRE.accueil;
   // Arrivé par le code QR (adresse terminée par #cle) : une autre phrase d'accueil
-  $("accueil-devise").textContent = location.hash === "#cle" ? A.deviseCle : A.devise;
+  function afficherDevise() {
+    $("accueil-devise").textContent = location.hash === "#cle" ? A.deviseCle : A.devise;
+  }
+  afficherDevise();
+  window.addEventListener("hashchange", afficherDevise);
   $("accueil-introduction").innerHTML = "";
   A.introduction.forEach((phrase) => {
     const p = document.createElement("p");
@@ -567,6 +600,7 @@ function preparerAccueil() {
 function nouvellePartie(noms) {
   partie.joueurs = noms.map(nouveauJoueur);
   partie.courant = 0;
+  partie.deImpose = null;
   partie.compteurAmbiance = {};
   partie.pointsChoix = [];
   // Vue de départ : « suivi » sur téléphone, sinon celle des RÉGLAGES (si le joueur n'en a pas choisi une)
@@ -597,13 +631,60 @@ function victoire(i) {
     p.textContent = texte(phrase, v);
     $("fin-conclusion").appendChild(p);
   });
+  // Remettre le téléphone au repos avant chaque nouvelle fin de partie.
+  $("appel-touche").hidden = false;
+  $("appel-reponse").hidden = true;
   $("bouton-rejouer").textContent = HISTOIRE.fin.boutonRejouer;
   $("bouton-nouveaux").textContent = HISTOIRE.fin.boutonNouveauxJoueurs;
-  setTimeout(() => montrerEcran("ecran-fin"), 1400);
+  setTimeout(() => {
+    montrerEcran("ecran-fin");
+    $("ecran-fin").scrollTop = 0;
+  }, 1400);
+}
+
+// La touche 1 simule un appel à la réception. Aucun appel ni envoi de données.
+function brancherReception() {
+  const R = HISTOIRE.fin.reception;
+  const touche = $("appel-touche");
+  const reponse = $("appel-reponse");
+  $("appel-titre").textContent = R.titre;
+  $("appel-phrase").textContent = R.phrase;
+  $("appel-traduction").textContent = R.traduction;
+  $("appel-chiffre").textContent = R.touche;
+  $("appel-ligne").textContent = R.titre;
+  R.dialogue.forEach((ligne) => {
+    const p = document.createElement("p");
+    p.textContent = ligne;
+    $("appel-dialogue").appendChild(p);
+  });
+
+  function decrocher() {
+    if (!$("ecran-fin").classList.contains("actif") || touche.hidden) return;
+    touche.hidden = true;
+    reponse.hidden = false;
+    reponse.focus({ preventScroll: true });
+    reponse.scrollIntoView({ block: "nearest" });
+  }
+  touche.addEventListener("click", decrocher);
+  document.addEventListener("keydown", (e) => {
+    // Réserver le raccourci à la fin pour laisser la saisie des noms et le dé intacts.
+    if (e.key === R.touche && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) decrocher();
+  });
 }
 
 // --- Branchement des boutons ---
 function brancherBoutons() {
+  brancherReception();
+  const I = HISTOIRE.interface;
+  document.title = I.titre;
+  document.querySelector('meta[name="claude:search"]').content = I.description;
+  document.querySelectorAll("[data-description]").forEach((img) => {
+    img.alt = I[img.dataset.description];
+  });
+  $("titre-journal").textContent = I.journal;
+  $("duel-contre").textContent = I.contre;
+  $("titre-regles").textContent = I.regles;
+  $("bouton-fermer-regles").textContent = I.fermer;
   $("formulaire-noms").addEventListener("submit", (e) => {
     e.preventDefault();
     const n1 = $("nom-j1").value.trim() || HISTOIRE.accueil.nomParDefaut1;
@@ -617,8 +698,23 @@ function brancherBoutons() {
     ajusterPlateau();
   });
   $("bouton-regles").textContent = HISTOIRE.messages.regles;
-  $("bouton-regles").addEventListener("click", () => ($("fenetre-regles").hidden = false));
-  $("bouton-fermer-regles").addEventListener("click", () => ($("fenetre-regles").hidden = true));
+  // Laisser le focus dans les règles tant qu’elles sont ouvertes.
+  $("bouton-regles").addEventListener("click", () => {
+    if (!["lancer", "choix"].includes(partie.phase)) return;
+    $("ecran-jeu").inert = true;
+    $("fenetre-regles").hidden = false;
+    $("fenetre-regles").querySelector(".boite").scrollTop = 0;
+    $("bouton-fermer-regles").focus({ preventScroll: true });
+  });
+  function fermerRegles() {
+    $("fenetre-regles").hidden = true;
+    $("ecran-jeu").inert = false;
+    $("bouton-regles").focus({ preventScroll: true });
+  }
+  $("bouton-fermer-regles").addEventListener("click", fermerRegles);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("fenetre-regles").hidden) fermerRegles();
+  });
   $("bouton-rejouer").addEventListener("click", () => nouvellePartie(partie.joueurs.map((j) => j.nom)));
   $("bouton-nouveaux").addEventListener("click", () => { partie.phase = "accueil"; montrerEcran("ecran-accueil"); });
   // Barre d'espace = lancer le dé
@@ -630,12 +726,13 @@ function brancherBoutons() {
   });
   // Touches du mode démonstration
   document.addEventListener("keydown", (e) => {
-    if (!REGLAGES.modeDemo || partie.phase !== "lancer") return;
-    if (e.key >= "1" && e.key <= "6" && e.target === document.body) {
+    if (!REGLAGES.modeDemo || partie.phase !== "lancer" || !$("fenetre-regles").hidden) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (/^[1-6]$/.test(e.key)) {
       partie.deImpose = Number(e.key);
-      consigne("Démo : le prochain lancer fera " + e.key + ".");
+      consigne(texte(I.demoDe, { de: e.key }));
     }
-    if ((e.key === "f" || e.key === "F") && e.target === document.body) {
+    if (e.key === "f" || e.key === "F") {
       const j = partie.joueurs[partie.courant];
       const porte = idLaby(...CASES.labyrinthe.portesArrivee[0]);
       // On reconstruit le vrai chemin depuis le Départ (parcours en largeur)
@@ -649,7 +746,7 @@ function brancherBoutons() {
       j.case = porte;
       j.precedent = j.trace[j.trace.length - 2];
       placerPions(); majFiches();
-      consigne("Démo : " + j.nom + " est devant l'Arrivée. Il faut faire 1.");
+      consigne(texte(I.demoFin, { nom: j.nom }));
     }
   });
   window.addEventListener("resize", ajusterPlateau);
