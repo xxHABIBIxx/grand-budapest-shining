@@ -22,7 +22,7 @@ const HISTOIRE = {
     pion237: "Pion de la chambre 237",
     pion238: "Pion de la chambre 238",
     dos: "Dos de carte",
-    journal: "Journal",
+    journal: "Registre des passages",
     contre: "contre",
     regles: "Règles du jeu",
     fermer: "Fermer",
@@ -71,51 +71,93 @@ const HISTOIRE = {
     arrivee: "Arrivée"
   },
 
-  /* ---------- PHRASES D'AMBIANCE ----------
-     Une phrase s’affiche quand le pion termine un déplacement dans une autre pièce.
-     Les phrases alternent au fil des passages, tous joueurs confondus. */
-  ambiance: {
-    depart: [
-      "Devant la chambre 237, la moquette dessine des motifs qui donnent le vertige. Les deux portes se referment en même temps."
-    ],
-    couloir: [
-      "Le couloir s'étire plus loin que tout à l'heure. Les portraits aux murs vous suivent des yeux.",
-      "Une porte se referme doucement derrière vous. Personne n'est sorti."
-    ],
-    galerie: [
-      "Dans la galerie, une odeur de gâteau aux amandes flotte entre les miroirs.",
-      "Un orchestre joue une valse dans la salle de bal. La salle est vide."
-    ],
-    hall: [
-      "Dans le hall est, une odeur de cire se mêle à la poussière. Un chariot à bagages attend un client qui ne viendra plus.",
-      "Deux petites filles en robe bleue vous regardent passer. Quand vous vous retournez, il n'y a plus personne."
-    ],
-    ascenseur: [
-      "Les portes s'ouvrent. L'ascenseur descend sans que personne ait appuyé sur un bouton.",
-      "« Lobby », annonce une voix polie. Vous n'aviez rien demandé."
-    ],
-    lobby: [
-      "Au lobby, le concierge vous salue par votre nom. Vous ne le lui avez jamais dit.",
-      "Le registre de la réception porte déjà la date de votre départ. Elle a été raturée."
-    ],
-    jardin: [
-      "La porte du jardin grince. Dehors, la neige a effacé toutes les traces de pas.",
-      "L'air froid vous saisit. Derrière vous, l'hôtel garde toutes ses fenêtres allumées."
-    ],
-    labyrinthe: [
-      "Les haies sont plus hautes qu'elles ne semblaient depuis la fenêtre. Choisissez bien vos chemins.",
-      "Le vent apporte un rire d'enfant à travers les haies. À moins que ce soit le vôtre."
-    ],
-    arrivee: [
-      "Le centre du labyrinthe. Le portail s'ouvre sur la route enneigée."
-    ]
+  /* ---------- JOURNAL DE NUIT ----------
+     Notes fictives de Yassine. Chaque groupe se lit dans l’ordre, sans boucle.
+     {nom} et {chambre} suivent le pion. {autre} désigne l’autre personne.
+     {nom1} et {nom2} correspondent aux clés 237 et 238. */
+  carnet: {
+    titre: "Journal de nuit",
+    signature: "Yassine",
+    relire: "Relire le journal de nuit",
+    signatureFin: "Yassine, réception de nuit",
+    cle: "la {chambre}",
+    homonyme: "{nom} ({chambre})",
+    remise: "Clés remises à {nom1} et à {nom2}.",
+    remiseSansNoms: "Clés des chambres 237 et 238 remises.",
+    lancer: "{nom} · {de} au dé · {piece}",
+    bloque: "{nom} · {de} au dé · Sur place, il faut le chiffre exact.",
+    departPrevu: "{nom} · chambre {chambre}",
+    departSansNom: "Chambre {chambre}",
+    date: "Départ demain matin",
+    notes: {
+      debut: [
+        "J’ai dit « bonne nuit » à {nom1} et à {nom2}. Moi, je viens de commencer mon quart."
+      ],
+      sansNoms: [
+        "J’ai remis les deux clés et j’ai dit « bonne nuit ». Moi, je viens de commencer mon quart."
+      ],
+      couloir: [
+        "En prenant sa clé, {nom} m’a répondu « vous aussi ». Ça me fait toujours sourire, le « vous aussi ».",
+        "Je reconnais {nom} au bruit de sa valise. Une roue accroche à chaque tour, même sur la moquette."
+      ],
+      depart: [
+        "Tiens, revoilà {nom} devant la 237. J’ai déjà la main sur le tiroir des doubles. Déformation professionnelle."
+      ],
+      galerie: [
+        "Je sors mes rapports. Le téléphone sonne. Je laisse le doigt sur la ligne où j’ai inscrit {nom}.",
+        "J’ai répondu en anglais, puis en français. Au bout du fil, quelqu’un tapotait avec un stylo. Quand j’ai posé le mien, le bruit a cessé."
+      ],
+      milieuGalerie: [
+        "« {phrase} » Ce soir, c’est le mot « anything » qui me reste dans la tête.",
+        "Le café a refroidi. J’en ai quand même pris une gorgée. Je fais ça toutes les nuits."
+      ],
+      hall: [
+        "Un chariot à bagages roule dans le hall. Je viens de compter les nôtres. Ils sont tous les deux à côté de moi."
+      ],
+      ascenseur: [
+        "Au premier « ding » de l’ascenseur, je me redresse et je souris. Avant même de savoir si quelqu’un va sortir."
+      ],
+      lobby: [
+        "Je vérifie les départs de demain. Quelqu’un a rayé une date dans le registre. J’ai passé le pouce dessus. L’encre est fraîche.",
+        "J’allais demander à {nom} si tout s’était bien passé. J’ai fini par demander « Vous avez encore votre clé ? »"
+      ],
+      jardin: [
+        "{nom} a laissé la porte du jardin entrouverte. Ça sent la neige, même ici, derrière le comptoir."
+      ],
+      labyrinthe: [
+        "D’habitude, je tourne le plan vers le client pour lui montrer le chemin. Là, je viens de le tourner vers la fenêtre.",
+        "Le téléphone affiche le numéro de la {chambre}. Je vois pourtant {nom} dehors, entre les haies."
+      ],
+      detour: [
+        "Sur le plan, mon pouce couvre tout le jardin. Je le soulève de temps en temps pour voir où est {nom}.",
+        "J’ai écrit « Rien à signaler » dans le cahier de relève. J’ai laissé le stylo ouvert.",
+        "J’ai rapproché le téléphone du bord du comptoir. Ça ne le fera pas sonner plus vite.",
+        "Le matin, on me demande toujours si la nuit a été tranquille. Je me demande ce que je vais répondre."
+      ],
+      impasse: [
+        "Demi-tour pour {nom}. Je reconnais le coin. C’est là que j’ai plié le plan pour le faire tenir dans ma poche.",
+        "Encore une impasse. J’ai soulevé ma tasse. Il y avait tout un bout du jardin en dessous."
+      ],
+      duel: [
+        "Les deux clés au même endroit. J’espère que je n’ai pas donné deux fois la même chambre. Je vérifie. 237 et 238. C’est bon.",
+        "Chaque fois que ces deux-là se croisent, je recompte les clés. Je sais pourtant que je les ai déjà données."
+      ],
+      bloque: [
+        "Je vois {nom} devant la sortie. J’ai dit « allez » tout bas, comme si ça pouvait aider."
+      ],
+      arrivee: [
+        "J’ai vu {nom} partir. J’ai tendu la main pour reprendre la clé. Entre nous, il y avait la vitre."
+      ],
+      fin: [
+        "Il reste {autre}. D’habitude, je décroche à la première sonnerie. Ce soir, je laisse sonner une fois de plus."
+      ]
+    }
   },
 
   /* ---------- MESSAGES PENDANT LA PARTIE ---------- */
   messages: {
     aToiDeJouer: "À {nom} de lancer le dé.",
     boutonLancer: "Lancer le dé",
-    lance: "{nom} lance le dé : {de}.",
     avance: "{nom} avance de {de} et atteint la zone « {piece} ».",
     choisirRoute: "Croisement ! {nom}, choisis une case dorée.",
     culDeSac: "Cul-de-sac : {nom} fait demi-tour.",

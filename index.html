@@ -93,13 +93,14 @@
         </div>
       </div>
 
-      <div class="ambiance" id="ambiance">
-        <p class="ambiance-piece" id="ambiance-piece"></p>
-        <p class="ambiance-texte" id="ambiance-texte"></p>
-      </div>
+      <!-- Dernière note de Yassine. Les précédentes restent dans le registre. -->
+      <section class="ambiance" id="ambiance" aria-labelledby="titre-nuit">
+        <h2 class="entete-nuit"><span id="titre-nuit"></span><em id="signature"></em></h2>
+        <p class="ambiance-texte" id="ambiance-texte" aria-live="polite"></p>
+      </section>
 
       <h2 class="titre-journal" id="titre-journal"></h2>
-      <ol class="journal" id="journal" aria-live="polite"></ol>
+      <ol class="journal" id="journal" aria-labelledby="titre-journal" aria-live="polite" tabindex="0"></ol>
     </aside>
   </section>
 
@@ -172,6 +173,16 @@
           <div id="appel-dialogue"></div>
         </div>
       </div>
+      <!-- Les notes de cette partie, dans l’ordre où elles ont été écrites. -->
+      <details id="relecture">
+        <summary id="relire"></summary>
+        <article class="page-nuit" aria-labelledby="titre-page">
+          <h2 id="titre-page"></h2>
+          <ol id="notes-nuit"></ol>
+          <p class="depart-raye"><span id="depart-prevu"></span><s id="date-rayee"></s></p>
+          <p id="signature-fin"></p>
+        </article>
+      </details>
       <div class="fin-boutons">
         <button class="bouton" id="bouton-rejouer"></button>
         <button class="bouton secondaire clair" id="bouton-nouveaux"></button>

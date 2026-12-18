@@ -165,7 +165,7 @@ function trajetsPossibles(depart, precedent, pas) {
 //   case      : id de la case où est le pion
 //   precedent : la case d'où il vient (pour ne pas revenir en arrière)
 //   trace     : le chemin depuis le Départ (sert à reculer)
-const partie = { joueurs: [], courant: 0, phase: "accueil", vue: null, compteurAmbiance: {},
+const partie = { joueurs: [], courant: 0, phase: "accueil", vue: null, notesLues: {}, toursParPiece: {},
                  focus: 0,          // le joueur que la caméra suit (vue « suivi »)
                  pointsChoix: [] }; // les cases dorées à garder dans le cadre
 
@@ -261,18 +261,62 @@ function journal(t, joueurIndex = null, genre = "") {
   while ($("journal").children.length > 120) $("journal").lastChild.remove();
 }
 
-// Phrase d'ambiance : 1er passage = 1re phrase, 2e passage = 2e phrase, etc.
-function ambiance(piece, joueurIndex = null) {
-  const phrases = HISTOIRE.ambiance[piece];
-  if (!phrases || phrases.length === 0) return;
-  const k = partie.compteurAmbiance[piece] || 0;
-  partie.compteurAmbiance[piece] = k + 1;
-  const phrase = phrases[k % phrases.length];
-  $("ambiance-piece").textContent = HISTOIRE.pieces[piece];
+// Dans les notes, la réception désigne une chambre par son numéro
+// si le joueur a laissé le champ vide. Deux prénoms identiques restent distincts.
+function nomAuComptoir(i) {
+  const nom = partie.joueurs[i].nom;
+  const C = HISTOIRE.carnet;
+  const chambre = 237 + i;
+  if (nom === HISTOIRE.accueil["nomParDefaut" + (i + 1)]) return texte(C.cle, { chambre });
+  if (nom === partie.joueurs[1 - i].nom) return texte(C.homonyme, { nom, chambre });
+  return nom;
+}
+
+// Chaque note est utilisée au plus une fois. Le dé ne dépend jamais du journal.
+function ecrireNote(cle, i = 0) {
+  const choix = HISTOIRE.carnet.notes[cle];
+  const k = partie.notesLues[cle] || 0;
+  if (!choix || k >= choix.length) return;
+  partie.notesLues[cle] = k + 1;
+  const phrase = texte(choix[k], {
+    phrase: HISTOIRE.fin.reception.phrase,
+    nom: nomAuComptoir(i), autre: nomAuComptoir(1 - i), chambre: 237 + i,
+    nom1: nomAuComptoir(0), nom2: nomAuComptoir(1)
+  });
+
+  // La note précédente rejoint le bon lancer dans le registre.
+  const avant = $("journal").querySelector(".note-en-cours");
+  if (avant) {
+    const extrait = document.createElement("span");
+    extrait.className = "extrait";
+    extrait.textContent = $("ambiance-texte").textContent;
+    avant.appendChild(extrait);
+    avant.classList.remove("note-en-cours");
+  }
+  $("journal").firstElementChild.classList.add("note-en-cours");
   $("ambiance-texte").textContent = phrase;
   const boite = $("ambiance");
-  boite.classList.remove("nouvelle"); void boite.offsetWidth; boite.classList.add("nouvelle");
-  journal(phrase, joueurIndex, "ambiance-journal");
+  boite.classList.remove("nouvelle");
+  void boite.offsetWidth;
+  boite.classList.add("nouvelle");
+
+  // À la fin, on peut relire seulement le récit, dans l’ordre des événements.
+  const ligne = document.createElement("li");
+  ligne.textContent = phrase;
+  $("notes-nuit").appendChild(ligne);
+}
+
+// Le passage d’une pièce à l’autre, les impasses et les longs trajets
+// déclenchent des notes. On laisse aussi des tours de silence.
+function noterPassage(i, pieceAvant, demiTours = 0) {
+  const piece = NOEUDS[partie.joueurs[i].case].piece;
+  if (piece === "arrivee") return; // la dernière note est écrite dans victoire()
+  if (demiTours > 0) return ecrireNote("impasse", i);
+  if (piece !== pieceAvant) return ecrireNote(piece, i);
+  const passages = (partie.toursParPiece[piece] || 0) + 1;
+  partie.toursParPiece[piece] = passages;
+  if (piece === "galerie" && passages % 4 === 0) ecrireNote("milieuGalerie", i);
+  if (piece === "labyrinthe" && passages % 4 === 0) ecrireNote("detour", i);
 }
 
 // Cases dorées à cliquer : renvoie le trajet choisi (une « promesse »)
@@ -351,13 +395,14 @@ async function lancerLeDe() {
     de.classList.remove("roule");
   }
   de.dataset.valeur = Math.min(valeur, 6);
-  journal(texte(HISTOIRE.messages.lance, { nom: j.nom, de: valeur }), i);
 
   // Quels trajets sont possibles avec ce chiffre ?
   const trajets = trajetsPossibles(j.case, j.precedent, valeur);
   if (trajets.length === 0) {
     const msg = texte(HISTOIRE.messages.resteSurPlace, { nom: j.nom });
-    consigne(msg); journal(msg, i);
+    consigne(msg);
+    journal(texte(HISTOIRE.carnet.bloque, { nom: j.nom, de: valeur }), i);
+    ecrireNote("bloque", i);
     await attendre(900);
     return finDuTour();
   }
@@ -369,8 +414,9 @@ async function lancerLeDe() {
     partie.phase = "mouvement";
   }
 
-  const msgAvance = texte(HISTOIRE.messages.avance, { nom: j.nom, de: valeur, piece: HISTOIRE.pieces[NOEUDS[trajet.fin].piece] });
-  consigne(msgAvance); journal(msgAvance, i);
+  const mouvement = { nom: j.nom, de: valeur, piece: HISTOIRE.pieces[NOEUDS[trajet.fin].piece] };
+  consigne(texte(HISTOIRE.messages.avance, mouvement));
+  journal(texte(HISTOIRE.carnet.lancer, mouvement), i);
   await deplacer(i, trajet);
 
   if (j.case === "arrivee") return victoire(i);
@@ -379,7 +425,7 @@ async function lancerLeDe() {
 }
 
 // Fait avancer le pion case par case le long d'un trajet, puis gère
-// l'ascenseur et la phrase d'ambiance. Sert au dé ET au Lobby Boy.
+// l’ascenseur et les notes de nuit. Sert au dé ET au Lobby Boy.
 async function deplacer(i, trajet) {
   const j = partie.joueurs[i];
   partie.focus = i;
@@ -390,8 +436,7 @@ async function deplacer(i, trajet) {
     placerPions();
     await attendre(REGLAGES.vitessePionMs);
   }
-  if (NOEUDS[j.case].piece !== pieceAvant) ambiance(NOEUDS[j.case].piece, i);
-
+  noterPassage(i, pieceAvant, trajet.demiTours);
   await descendreSiAscenseur(i);
   majFiches();
 }
@@ -406,7 +451,7 @@ async function descendreSiAscenseur(i) {
     poserSur(j, ID_SORTIE_ASCENSEUR);
     placerPions();
     await attendre(500);
-    ambiance(NOEUDS[j.case].piece, i);
+    ecrireNote("lobby", i);
   }
 }
 
@@ -423,7 +468,7 @@ async function reculer(i, n) {
   }
   // Après un recul, le pion regarde de nouveau vers l'avant
   j.precedent = j.trace.length > 1 ? j.trace[j.trace.length - 2] : null;
-  if (NOEUDS[j.case].piece !== pieceAvant) ambiance(NOEUDS[j.case].piece, i);
+  noterPassage(i, pieceAvant);
   await descendreSiAscenseur(i);
   majFiches();
 }
@@ -517,6 +562,8 @@ async function duel(attaquant) {
     journal(texte(message, v), gagnant, "duel-journal");
   }
 
+  ecrireNote("duel", attaquant);
+
   // Le bouton « Continuer » ferme la fenêtre et applique la capacité
   $("duel-bouton").textContent = HISTOIRE.duel.bouton;
   $("duel-bouton").hidden = false;
@@ -601,7 +648,10 @@ function nouvellePartie(noms) {
   partie.joueurs = noms.map(nouveauJoueur);
   partie.courant = 0;
   partie.deImpose = null;
-  partie.compteurAmbiance = {};
+  partie.notesLues = {};
+  partie.toursParPiece = {};
+  $("notes-nuit").replaceChildren();
+  $("relecture").open = false;
   partie.pointsChoix = [];
   // Vue de départ : « suivi » sur téléphone, sinon celle des RÉGLAGES (si le joueur n'en a pas choisi une)
   if (!partie.vue) partie.vue = petitEcran() ? "suivi" : REGLAGES.vueAuDepart;
@@ -614,7 +664,12 @@ function nouvellePartie(noms) {
   ajusterPlateau();
   void $("plateau").offsetWidth;
   $("plateau").style.transition = "";
-  ambiance("depart");
+  const sansNoms = noms[0] === HISTOIRE.accueil.nomParDefaut1 && noms[1] === HISTOIRE.accueil.nomParDefaut2;
+  const C = HISTOIRE.carnet;
+  journal(sansNoms ? C.remiseSansNoms : texte(C.remise, { nom1: nomAuComptoir(0), nom2: nomAuComptoir(1) }));
+  ecrireNote(sansNoms ? "sansNoms" : "debut");
+  $("journal").scrollTop = 0;
+  $("panneau").scrollTop = 0;
   debutDuTour();
 }
 
@@ -631,6 +686,15 @@ function victoire(i) {
     p.textContent = texte(phrase, v);
     $("fin-conclusion").appendChild(p);
   });
+  // Le registre garde la date rayée de la seule personne encore à l’hôtel.
+  const C = HISTOIRE.carnet;
+  const perdant = 1 - i;
+  const sansNom = v.perdant === HISTOIRE.accueil["nomParDefaut" + (perdant + 1)];
+  $("depart-prevu").textContent = texte(sansNom ? C.departSansNom : C.departPrevu, {
+    nom: v.perdant, chambre: 237 + perdant
+  });
+  ecrireNote("arrivee", i);
+  ecrireNote("fin", i);
   // Remettre le téléphone au repos avant chaque nouvelle fin de partie.
   $("appel-touche").hidden = false;
   $("appel-reponse").hidden = true;
@@ -682,6 +746,13 @@ function brancherBoutons() {
     img.alt = I[img.dataset.description];
   });
   $("titre-journal").textContent = I.journal;
+  const C = HISTOIRE.carnet;
+  $("titre-nuit").textContent = C.titre;
+  $("signature").textContent = C.signature;
+  $("relire").textContent = C.relire;
+  $("titre-page").textContent = C.titre;
+  $("signature-fin").textContent = C.signatureFin;
+  $("date-rayee").textContent = C.date;
   $("duel-contre").textContent = I.contre;
   $("titre-regles").textContent = I.regles;
   $("bouton-fermer-regles").textContent = I.fermer;
