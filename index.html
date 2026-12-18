@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Grand Budapest Shining</title>
+  <meta name="claude:search" content="Jeu de plateau web pour deux joueurs sur le même écran : on lance un dé, on traverse un hôtel rose puis un labyrinthe de haies jusqu'à l'Arrivée. Quand deux pions se croisent, un duel de cartes se retourne en 3D. Plateau tiré d'une affiche illustrée, style jeu de société type Parchís ou Cluedo.">
+  <link rel="icon" href="images/pion-237.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- =================================================================
+       1. ÉCRAN D'ACCUEIL
+       Les textes viennent de histoire.js (partie « accueil »).
+       ================================================================= -->
+  <section id="ecran-accueil" class="ecran actif">
+    <div class="invitation">
+      <div class="eventail" aria-hidden="true">
+        <img src="images/carte-jumelles.png" alt="">
+        <img src="images/carte-concierge.png" alt="">
+        <img src="images/carte-lobbyboy.png" alt="">
+      </div>
+
+      <div class="accueil-texte">
+        <img class="titre" src="images/titre.png" alt="The Grand Budapest Shining">
+        <p class="devise" id="accueil-devise"></p>
+        <div class="introduction" id="accueil-introduction"></div>
+
+        <form id="formulaire-noms" autocomplete="off">
+          <label class="champ-nom">
+            <img src="images/pion-237.png" alt="">
+            <span id="etiquette-j1"></span>
+            <input id="nom-j1" type="text" maxlength="18">
+          </label>
+          <label class="champ-nom">
+            <img src="images/pion-238.png" alt="">
+            <span id="etiquette-j2"></span>
+            <input id="nom-j2" type="text" maxlength="18">
+          </label>
+          <button type="submit" class="bouton" id="bouton-entrer"></button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================================================================
+       2. ÉCRAN DE JEU : le plateau à gauche, le panneau à droite
+       ================================================================= -->
+  <section id="ecran-jeu" class="ecran">
+
+    <!-- Le plateau : l'affiche + les cases à choisir + les deux pions.
+         Tout ce qui est dedans est placé en pixels de l'affiche (5400 x 7200). -->
+    <div id="plateau-cadre">
+      <div id="plateau">
+        <img id="plateau-image" src="images/plateau.png" alt="Le plateau : plan de l'hôtel et labyrinthe du jardin">
+        <div id="calque-choix"></div>
+        <img class="pion" id="pion-0" src="images/pion-237.png" alt="Pion 237">
+        <img class="pion" id="pion-1" src="images/pion-238.png" alt="Pion 238">
+      </div>
+    </div>
+
+    <!-- Le panneau de droite -->
+    <aside id="panneau">
+      <header class="panneau-entete">
+        <img src="images/titre.png" alt="The Grand Budapest Shining">
+        <div class="boutons-entete">
+          <button class="bouton secondaire" id="bouton-regles"></button>
+          <button class="bouton secondaire" id="bouton-vue"></button>
+        </div>
+      </header>
+
+      <div class="fiches">
+        <div class="fiche" id="fiche-0">
+          <img src="images/pion-237.png" alt="">
+          <div><strong class="fiche-nom"></strong><span class="fiche-piece"></span><em class="fiche-badge" hidden></em></div>
+        </div>
+        <div class="fiche" id="fiche-1">
+          <img src="images/pion-238.png" alt="">
+          <div><strong class="fiche-nom"></strong><span class="fiche-piece"></span><em class="fiche-badge" hidden></em></div>
+        </div>
+      </div>
+
+      <div class="zone-de">
+        <div class="de" id="de" data-valeur="1" aria-hidden="true">
+          <i class="p1"></i><i class="p2"></i><i class="p3"></i>
+          <i class="p4"></i><i class="p5"></i><i class="p6"></i>
+          <i class="p7"></i><i class="p8"></i><i class="p9"></i>
+        </div>
+        <div>
+          <button class="bouton" id="bouton-lancer"></button>
+          <p class="consigne" id="consigne" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="ambiance" id="ambiance">
+        <p class="ambiance-piece" id="ambiance-piece"></p>
+        <p class="ambiance-texte" id="ambiance-texte"></p>
+      </div>
+
+      <h2 class="titre-journal">Journal</h2>
+      <ol class="journal" id="journal" aria-live="polite"></ol>
+    </aside>
+  </section>
+
+  <!-- =================================================================
+       3. LE DUEL (fenêtre qui s'ouvre par-dessus le jeu)
+       ================================================================= -->
+  <div class="fenetre" id="fenetre-duel" hidden>
+    <div class="boite boite-duel">
+      <h2 class="duel-titre" id="duel-titre"></h2>
+      <p class="duel-sous-titre" id="duel-sous-titre"></p>
+      <div class="duel-cartes">
+        <figure class="duel-joueur" id="duel-j0">
+          <figcaption class="duel-nom"></figcaption>
+          <div class="carte">
+            <div class="carte-interieur">
+              <img class="face dos" src="images/carte-verso.png" alt="Dos de carte">
+              <img class="face avant" src="images/carte-verso.png" alt="">
+            </div>
+          </div>
+          <p class="duel-bandeau"></p>
+        </figure>
+        <span class="duel-contre">contre</span>
+        <figure class="duel-joueur" id="duel-j1">
+          <figcaption class="duel-nom"></figcaption>
+          <div class="carte">
+            <div class="carte-interieur">
+              <img class="face dos" src="images/carte-verso.png" alt="Dos de carte">
+              <img class="face avant" src="images/carte-verso.png" alt="">
+            </div>
+          </div>
+          <p class="duel-bandeau"></p>
+        </figure>
+      </div>
+      <p class="duel-resultat" id="duel-resultat" aria-live="polite"></p>
+      <p class="duel-capacite" id="duel-capacite"></p>
+      <button class="bouton" id="duel-bouton" hidden></button>
+    </div>
+  </div>
+
+  <!-- Fenêtre des règles -->
+  <div class="fenetre" id="fenetre-regles" hidden>
+    <div class="boite boite-regles">
+      <h2>Règles du jeu</h2>
+      <ol id="liste-regles"></ol>
+      <button class="bouton" id="bouton-fermer-regles">Fermer</button>
+    </div>
+  </div>
+
+  <!-- =================================================================
+       4. ÉCRAN DE FIN
+       Les textes viennent de histoire.js (partie « fin »).
+       ================================================================= -->
+  <section id="ecran-fin" class="ecran">
+    <div class="fin-boite">
+      <img id="fin-pion" src="images/pion-237.png" alt="">
+      <h1 id="fin-titre"></h1>
+      <div id="fin-conclusion"></div>
+      <div class="fin-boutons">
+        <button class="bouton" id="bouton-rejouer"></button>
+        <button class="bouton secondaire clair" id="bouton-nouveaux"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- L'ordre compte : les textes et les cases d'abord, le jeu ensuite. -->
+  <script src="histoire.js"></script>
+  <script src="cases.js"></script>
+  <script src="jeu.js"></script>
+</body>
+</html>
