@@ -137,11 +137,6 @@ Les images des films appartiennent à leurs ayants droit respectifs. Elles sont 
 | Grand Hotel | Astigmatic (Brian J. Bonislawsky et Jim Lyles) | SIL Open Font License 1.1 | « The Grand Budapest », devise de l'affiche |
 | Shining NFI (version démo) | Norfok Incredible Font Design | version démo, usage personnel et non commercial | « SHiNiNG » |
 
-### Autres images — à compléter
 
-- Illustration de l'hôtel et de la sonnette (recto de l'invitation) : *source à indiquer*
-- Photos vues de dessus du plateau (cuisine, salle de bal, chambres, lobby, escalier, conciergerie, bagagerie, lingerie) : *source à indiquer, ou « photos de l'auteur »*
-
----
 
 *Travail réalisé dans le cadre du cours ARVI2102, Université de Moncton, 2026.*
